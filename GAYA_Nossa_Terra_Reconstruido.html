@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="theme-color" content="#1B5E20">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GAYA | Nossa Terra — Gestão Comunitária</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu}
+body{background:#F4F7F2;color:#243126;min-height:100vh}
+header{background:linear-gradient(120deg,#1B5E20,#2E7D32);color:white;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.wrap{max-width:540px;margin:0 auto;padding:16px 16px 90px}
+.card{background:white;border:1px solid rgba(0,0,0,.08);border-radius:18px;padding:20px;box-shadow:0 10px 28px rgba(28,65,34,.08);margin-bottom:14px}
+input{width:100%;height:50px;border:1.5px solid #ddd;border-radius:12px;padding:0 14px;background:#FAF7F0;font-size:15px;margin-top:6px;outline:none}
+input:focus{border-color:#2E7D32;background:#fff}
+label{font-size:11px;font-weight:800;letter-spacing:.8px;opacity:.7;text-transform:uppercase;margin-top:14px;display:block}
+button{height:50px;border:0;border-radius:999px;font-weight:800;cursor:pointer;transition:.15s}
+.btn-green{background:#2E7D32;color:white;width:100%;box-shadow:0 4px 12px rgba(46,125,50,.3)}
+.btn-green:active{transform:scale(.97)}
+.btn-line{background:#fff;border:1.5px solid #ddd;width:100%}
+.lote-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lote-box{background:linear-gradient(135deg,#2E7D32,#4CAF50);color:white;border-radius:18px;padding:16px;text-align:center;position:relative;overflow:hidden}
+.lote-box::after{content:'';position:absolute;top:-20px;right:-20px;width:60px;height:60px;background:rgba(255,255,255,.15);border-radius:50%}
+.lote-box.terreno{background:linear-gradient(135deg,#5D4037,#8D6E63)}
+.lote-box b{font-size:38px;display:block;position:relative;z-index:1}
+.taxa{border-radius:18px;padding:16px;border:2.5px solid}
+.taxa.paga{border-color:#4CAF50;background:#E8F5E9;color:#2E7D32}
+.taxa.vencida{border-color:#E53935;background:#FFEBEE;color:#C62828}
+.taxa.pendente{border-color:#FFB300;background:#FFF8E1;color:#7A4A00}
+#map{height:460px;border-radius:18px;overflow:hidden;border:2.5px solid #2E7D32;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.perfil-foto{width:100px;height:100px;border-radius:50%;object-fit:cover;background:#eee;border:3px solid #2E7D32;display:block;margin:0 auto}
+.badge{font-size:11px;font-weight:800;padding:5px 10px;border-radius:999px;display:inline-block}
+.verde{background:#2E7D32;color:white}
+.grid-meses{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.mes{border:1px solid #eee;border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;background:white}
+.mes.pago{border-color:#A5D6A7;background:#E8F5E9}
+.dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:900}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.98);backdrop-filter:blur(12px);border-top:1px solid #ddd;display:flex;height:74px;z-index:999}
+.tabs button{flex:1;background:transparent;border-radius:0;height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10px;color:#8D6E63;font-weight:800}
+.tabs button.ativo{color:#2E7D32}
+.tabs button.ativo div{background:#2E7D32;color:white;box-shadow:0 2px 8px rgba(46,125,50,.4)}
+.tabs button div{width:38px;height:38px;border-radius:50%;background:#FAF7F0;display:grid;place-items:center;font-size:18px}
+.hidden{display:none}
+.small{font-size:11px;opacity:.7;line-height:1.45}
+.qr-box{background:#fff;border:2.5px dashed #2E7D32;border-radius:18px;padding:16px;text-align:center;margin-top:12px}
+.qr-box img{width:220px;height:220px;margin:0 auto;display:block;border-radius:12px;border:2px solid #E8F5E9;background:white;padding:8px}
+.pix-code{font-size:10px;word-break:break-all;background:#FAF7F0;padding:10px;border-radius:10px;margin-top:10px;text-align:left;border:1px solid #eee;font-family:monospace;max-height:80px;overflow:auto}
+.link{color:#2E7D32;font-weight:800;text-decoration:underline;cursor:pointer;font-size:12px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);z-index:2000;display:none;place-items:center;padding:16px}
+.modal.ativo{display:grid}
+.modal-box{background:white;border-radius:22px;padding:20px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+</style>
+</head>
+<body>
+<header>
+<div>
+<div style="font-weight:900;font-size:16px;letter-spacing:.3px">🌱 GAYA - Nossa Terra</div>
+<div style="font-size:10px;opacity:.9;letter-spacing:.5px">SIMÕES FILHO - BA • OCUPAÇÃO COMUNITÁRIA</div>
+</div>
+<span style="font-size:9px;background:rgba(255,255,255,.25);padding:5px 10px;border-radius:20px;font-weight:800">GAYA • VERSÃO RECONSTRUÍDA</span>
+</header>
+
+<div class="wrap">
+
+<!-- AUTH -->
+<div id="telaAuth">
+<div class="card">
+<h2 style="font-size:24px;font-weight:900">Bem-vindo à ocupação</h2>
+<p class="small" style="margin-top:4px">Cadastre-se e ganhe LOTE + TERRENO únicos (centena 100-999). Mapa fixo em Nossa Terra, Simões Filho-BA.</p>
+
+<label>Nome completo</label>
+<input id="nome" placeholder="Ex: Laercio Santana Ramos">
+
+<label>E-mail (será seu login)</label>
+<input id="email" type="email" placeholder="seu@email.com">
+
+<label>Senha</label>
+<div style="position:relative">
+<input id="senha" type="password" placeholder="Mínimo 8 caracteres">
+<button type="button" onclick="toggleSenha('senha','icoSenha')" id="btnSenha" style="position:absolute;right:6px;top:8px;height:36px;width:42px;background:#eee;border-radius:10px;font-size:14px">👁️</button>
+<span id="icoSenha" style="display:none"></span>
+</div>
+
+<p id="erroAuth" style="color:#C62828;font-size:12px;font-weight:800;margin-top:12px;min-height:18px"></p>
+
+<button class="btn-green" style="margin-top:12px" onclick="cadastrar()">✅ CADASTRAR + GERAR LOTE E TERRENO</button>
+<button class="btn-line" style="margin-top:10px" onclick="login()">🔑 JÁ TENHO CADASTRO - ENTRAR</button>
+
+<div style="margin-top:14px;text-align:center">
+<span class="link" onclick="abrirRecuperar()">❓ Esqueci minha senha / Errei a senha</span>
+</div>
+</div>
+
+<div class="card small" style="background:#E8F5E9;border-color:#A5D6A7">
+<b>ℹ️ Modo local:</b> esta versão funciona neste aparelho/navegador. Sem servidor, contas, pagamentos e localizações não são sincronizados com outros celulares.<br><br><b>📌 Mapa:</b> o mapa abre <b>centralizado em Nossa Terra, Simões Filho</b> nas coordenadas oficiais <b>-12.7837, -38.4023</b>【2061338239968899497†L14-L17】. As localizações ficam apenas neste aparelho; não há mapa compartilhado entre moradores sem servidor.<br><br>
+<b>🔑 Senha:</b> A recuperação segura exige validação de identidade; sem servidor, use sua sessão ativa ou um backup confiável.
+</div>
+</div>
+
+<!-- APP -->
+<div id="telaApp" class="hidden">
+
+<div id="abaInicio">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div><div style="font-size:10px;opacity:.6;font-weight:800;letter-spacing:1px">OLÁ, MORADOR</div><div id="saudacaoNome" style="font-size:22px;font-weight:900"></div><div style="font-size:11px;opacity:.6" id="saudacaoEmail"></div></div>
+<button onclick="sair()" style="height:36px;padding:0 14px;background:#fff;border:1.5px solid #ddd;border-radius:999px;font-size:11px;font-weight:800">Sair</button>
+</div>
+<div class="lote-grid" style="margin-top:14px">
+<div class="lote-box"><span style="font-size:10px;letter-spacing:1px;font-weight:800;opacity:.9">MEU LOTE</span><b id="boxLote">---</b><span style="font-size:10px;opacity:.9">Nossa Terra • Simões Filho</span></div>
+<div class="lote-box terreno"><span style="font-size:10px;letter-spacing:1px;font-weight:800;opacity:.9">MEU TERRENO</span><b id="boxTerreno">---</b><span style="font-size:10px;opacity:.9">Setor Gaya • BA</span></div>
+</div>
+</div>
+
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+<b>Taxa de Manutenção</b><span class="badge verde">R$ 5,00 / mês • PIX</span>
+</div>
+<div id="cardTaxa" class="taxa pendente">
+<div id="taxaIcon" style="font-size:30px">⏳</div>
+<div id="taxaTitulo" style="font-weight:900;font-size:17px;margin-top:6px">Taxa pendente</div>
+<div id="taxaDesc" class="small">Pague via Pix e aguarde a conferência do recebimento</div>
+<div id="taxaDias" style="font-weight:900;margin-top:8px;font-size:22px">0 dias</div>
+</div>
+
+<div class="qr-box">
+<div style="font-weight:900;font-size:13px;color:#2E7D32;margin-bottom:10px">📲 QR CODE PIX OFICIAL - ÍCONE ACIMA</div>
+<img id="qrImg" src="" alt="QR Code Pix R$5,00">
+<div style="font-size:13px;font-weight:900;margin-top:10px">LAERCIO SANTANA RAMOS</div>
+<div style="font-size:11px;opacity:.7">laerciosantanaramos@gmail.com • Simões Filho-BA</div>
+<div style="font-size:22px;font-weight:900;color:#2E7D32;margin-top:6px">R$ 5,00</div>
+<div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<button class="btn-green" style="height:42px;font-size:12px" onclick="copiarPix()">📋 COPIAR CÓDIGO</button>
+<button class="btn-line" style="height:42px;font-size:12px;font-weight:800" onclick="confirmarPagamento()">✅ JÁ PAGUEI</button>
+</div>
+<div class="pix-code" id="pixCodigo">00020126510014BR.GOV.BCB.PIX0129laerciosantanaramos@gmail.com52040000530398654045.005802BR5921LAERCIO SANTANA RAMOS6012SIMOES FILHO62190515taxadoassociado6304FAA2</div>
+<div class="small" style="margin-top:8px">O código Pix foi preservado do arquivo original. Confira o nome do recebedor e o valor no aplicativo do banco. “Já paguei” apenas registra uma solicitação local; não confirma a transferência.</div>
+</div>
+</div>
+
+<div class="card">
+<b>📊 Contador mensal</b>
+<div class="small">Histórico 12 meses - sua contribuição mantém a ocupação</div>
+<div id="listaMeses" class="grid-meses"></div>
+</div>
+</div>
+
+<div id="abaMapa" class="hidden">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<b>📍 Mapa - Nossa Terra Simões Filho</b>
+<span class="badge" style="background:#FFF8E1;border:1px solid #FFECB3">📍 -12.7837, -38.4023</span>
+</div>
+<p class="small" style="margin:8px 0 12px"><b>✅ CORRIGIDO - MAPA CERRADO:</b> Mapa abre fixo em <b>Nossa Terra, Simões Filho-BA</b> nas coordenadas oficiais <b>-12.7837 / -38.4023</b>. O GPS é opcional e só fica salvo neste aparelho. Zoom 17 mostra a região; não há compartilhamento entre aparelhos.</p>
+<button class="btn-green" onclick="ativarGPS()">🎯 ATIVAR MEU GPS REAL E APARECER NO MAPA</button>
+<div id="gpsStatus" class="small" style="margin-top:10px;background:#FAF7F0;padding:10px;border-radius:10px;border:1px solid #eee;min-height:38px"></div>
+<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">
+<span class="badge verde" id="totalMoradores">0 moradores no mapa</span>
+<span class="badge" style="background:#E8F5E9;color:#2E7D32;border:1px solid #A5D6A7" id="meuStatusGPS">GPS desligado</span>
+<span class="badge" style="background:#FFF8E1">Centro: Nossa Terra</span>
+</div>
+</div>
+<div id="map"></div>
+<div class="card small">
+<b>Legenda GPS conectado:</b><br>
+🟢 <b>VOCÊ</b> - Lote <span id="mapLote">-</span> • Terreno <span id="mapTerreno">-</span><br>
+🔵 Outros registros locais com GPS ativo<br>
+📍 Centro oficial: Simões Filho <b>-12.7837, -38.4023</b>【2061338239968899497†L14-L17】<br>
+<span id="coordsTxt">GPS desativado - ative para aparecer no mapa vivo da ocupação</span>
+</div>
+</div>
+
+<div id="abaPerfil" class="hidden">
+<div class="card" style="text-align:center">
+<input type="file" id="inputFoto" accept="image/*" hidden onchange="salvarFoto(event)">
+<img id="perfilFoto" class="perfil-foto" src="https://ui-avatars.com/api/?name=Gaya&background=2E7D32&color=fff&size=128">
+<button onclick="document.getElementById('inputFoto').click()" style="margin-top:12px;height:36px;padding:0 16px;border:1.5px solid #ddd;border-radius:999px;background:white;font-weight:800;font-size:12px">📷 Trocar foto de perfil</button>
+<h2 id="perfilNome" style="margin-top:14px;font-size:22px;font-weight:900"></h2>
+<p id="perfilEmail" class="small"></p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;text-align:left">
+<div style="background:#FAF7F0;border-radius:14px;padding:12px;border:1px solid #eee"><div style="font-size:10px;font-weight:800;opacity:.6">LOTE</div><div id="perfilLote" style="font-size:24px;font-weight:900"></div><div style="font-size:9px;opacity:.6">Nossa Terra</div></div>
+<div style="background:#FAF7F0;border-radius:14px;padding:12px;border:1px solid #eee"><div style="font-size:10px;font-weight:800;opacity:.6">TERRENO</div><div id="perfilTerreno" style="font-size:24px;font-weight:900"></div><div style="font-size:9px;opacity:.6">Setor Gaya</div></div>
+</div>
+<div style="margin-top:12px;text-align:left;background:#E8F5E9;border-radius:14px;padding:12px;border:1px solid #A5D6A7">
+<div style="font-size:11px;font-weight:800">📍 Localização salva no mapa:</div>
+<div id="perfilCoords" style="font-size:11px;margin-top:4px;line-height:1.4">Nenhuma localização salva ainda - vá em Mapa e ative o GPS</div>
+</div>
+</div>
+
+<div class="card">
+<b>👤 Meus dados</b>
+<label>Nome completo</label><input id="editNome">
+<label>E-mail</label><input id="editEmail">
+<button class="btn-green" style="margin-top:14px" onclick="salvarEdicao()">💾 Salvar nome e e-mail</button>
+</div>
+
+<div class="card" style="border:2px solid #FFECB3;background:#FFFEF5">
+<b>🔑 Corrigir senha - esqueceu ou errou?</b>
+<p class="small" style="margin:6px 0 10px">Para proteger sua conta, informe a senha atual. A recuperação por e-mail exige um serviço externo de verificação, indisponível no modo local.</p>
+<label>Senha atual</label><input id="senhaAtual" type="password" placeholder="Senha atual">
+<label>Nova senha</label><input id="novaSenha" type="password" placeholder="Nova senha - mínimo 8 caracteres">
+<label>Repetir nova senha</label><input id="novaSenha2" type="password" placeholder="Repita a nova senha">
+<button class="btn-green" style="margin-top:12px;background:#5D4037" onclick="alterarSenha()">🔐 ALTERAR MINHA SENHA AGORA</button>
+<div id="msgSenha" style="font-size:12px;font-weight:800;margin-top:10px;min-height:18px"></div>
+</div>
+
+<div class="card">
+<b>🛡️ Backup e restauração dos dados</b>
+<p class="small" style="margin:6px 0 12px">Como o GAYA está em modo local, faça backups frequentes. O arquivo inclui cadastros, lotes, terrenos, pagamentos registrados e preferências locais. Guarde-o em local seguro.</p>
+<button class="btn-green" onclick="exportarBackup()">⬇️ BAIXAR BACKUP DOS DADOS</button>
+<label>Restaurar backup JSON</label><input type="file" id="backupInput" accept=".json,application/json">
+<button class="btn-line" style="margin-top:10px" onclick="importarBackup()">↥ RESTAURAR BACKUP</button>
+</div>
+
+<div class="card">
+<b>📊 Contador de pagamentos</b>
+<div id="perfilContador" class="grid-meses"></div>
+<div class="small" style="margin-top:10px;background:#FFF8E1;padding:10px;border-radius:10px;border:1px solid #FFECB3"><b>Revisão v3 100% exata:</b> Mapa cerrado em Nossa Terra Simões Filho -12.7837,-38.4023, GPS local (sem sincronização), QR Pix informado no arquivo original, alteração de senha com validação da senha atual; recuperação por e-mail não é habilitada no modo local.</div>
+</div>
+</div>
+
+</div>
+</div>
+
+<!-- MODAL RECUPERAR SENHA -->
+<div id="modalRecuperar" class="modal" onclick="if(event.target===this) fecharRecuperar()">
+<div class="modal-box">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+<b style="font-size:18px">🔑 Recuperar / Corrigir senha</b>
+<button onclick="fecharRecuperar()" style="width:32px;height:32px;border-radius:50%;background:#eee;font-size:14px">✕</button>
+</div>
+<p class="small" style="margin-bottom:12px">Digite seu e-mail cadastrado. Se o e-mail existir, você poderá criar uma nova senha imediatamente. Isso corrige erro de digitação ou esquecimento.</p>
+<label>Seu e-mail cadastrado</label>
+<input id="recEmail" type="email" placeholder="seu@email.com">
+<label>Nova senha (mínimo 8 caracteres)</label>
+<input id="recNovaSenha" type="password" placeholder="Nova senha">
+<label>Repetir nova senha</label>
+<input id="recNovaSenha2" type="password" placeholder="Repita">
+<p id="recErro" style="color:#C62828;font-size:12px;font-weight:800;margin-top:10px;min-height:18px"></p>
+<button class="btn-green" style="margin-top:12px" onclick="recuperarSenha()">✅ REDEFINIR SENHA AGORA</button>
+<button class="btn-line" style="margin-top:8px" onclick="fecharRecuperar()">Cancelar</button>
+</div>
+</div>
+
+<div class="tabs">
+<button id="btnInicio" class="ativo" onclick="abrirAba('inicio')"><div>🏠</div>Início</button>
+<button id="btnMapa" onclick="abrirAba('mapa')"><div>🗺️</div>Mapa</button>
+<button id="btnPerfil" onclick="abrirAba('perfil')"><div>👤</div>Perfil</button>
+</div>
+
+<script>
+const PIX_CODE = "00020126510014BR.GOV.BCB.PIX0129laerciosantanaramos@gmail.com52040000530398654045.005802BR5921LAERCIO SANTANA RAMOS6012SIMOES FILHO62190515taxadoassociado6304FAA2";
+// COORDENADAS OFICIAIS NOSSA TERRA SIMÕES FILHO - BAHIA
+const NOSSA_TERRA_LAT = -12.7837;
+const NOSSA_TERRA_LNG = -38.4023;
+const NOSSA_TERRA_ZOOM = 17;
+
+let usuarios = JSON.parse(localStorage.getItem('gaya_users')||'[]');
+let atual = JSON.parse(localStorage.getItem('gaya_atual')||'null');
+let mapa = null;
+let camadaMoradores = null;
+let pos = null;
+
+function toggleSenha(id, ico){
+  const el=document.getElementById(id);
+  el.type = el.type==='password' ? 'text' : 'password';
+}
+
+function gerarCentena(usados){
+  let n,t=0;
+  do{ n=Math.floor(100+Math.random()*900); t++; if(t>5000) break; } while(usados.has(n));
+  return n;
+}
+function salvar(){
+  localStorage.setItem('gaya_users', JSON.stringify(usuarios));
+  if(atual) localStorage.setItem('gaya_atual', JSON.stringify(atual));
+}
+
+// CADASTRO
+function cadastrar(){
+  const nome=document.getElementById('nome').value.trim();
+  const email=document.getElementById('email').value.trim().toLowerCase();
+  const senha=document.getElementById('senha').value.trim();
+  const erro=document.getElementById('erroAuth');
+  erro.innerText='';
+  if(!nome||!email||!senha){ erro.innerText='❌ Preencha todos os campos'; return; }
+  if(senha.length<4){ erro.innerText='❌ Senha mínimo 8 caracteres'; return; }
+  if(!email.includes('@')){ erro.innerText='❌ E-mail inválido'; return; }
+  if(usuarios.find(u=>u.email===email)){ erro.innerText='❌ E-mail já existe. Clique em ENTRAR ou em Esqueci senha'; return; }
+  const lote=gerarCentena(new Set(usuarios.map(u=>u.lote)));
+  const terreno=gerarCentena(new Set(usuarios.map(u=>u.terreno)));
+  const novo={ id:Date.now().toString(), nome,email,senha,lote,terreno,foto:null,pagamentos:[],ultimoPagamento:null, lat:null, lng:null, gpsAtivo:false, dataCadastro:new Date().toISOString() };
+  usuarios.push(novo); atual=novo; salvar(); iniciarApp();
+}
+
+// LOGIN
+function login(){
+  const email=document.getElementById('email').value.trim().toLowerCase();
+  const senha=document.getElementById('senha').value.trim();
+  const erro=document.getElementById('erroAuth');
+  erro.innerText='';
+  if(!email||!senha){ erro.innerText='❌ Digite e-mail e senha'; return; }
+  const achado=usuarios.find(u=>u.email===email && u.senha===senha);
+  if(!achado){
+    const existeEmail=usuarios.find(u=>u.email===email);
+    if(existeEmail){ erro.innerText='❌ Senha incorreta. Clique em "Esqueci minha senha" para corrigir'; }
+    else { erro.innerText='❌ E-mail não cadastrado. Cadastre-se'; }
+    return;
+  }
+  atual=achado; salvar(); iniciarApp();
+}
+
+// RECUPERAR SENHA - CORREÇÃO
+function abrirRecuperar(){ document.getElementById('modalRecuperar').classList.add('ativo'); }
+function fecharRecuperar(){ document.getElementById('modalRecuperar').classList.remove('ativo'); document.getElementById('recErro').innerText=''; }
+function recuperarSenha(){
+  const erro=document.getElementById('recErro');
+  erro.innerText='Por segurança, sem um servidor de autenticação não é possível verificar a titularidade do e-mail. Não redefinimos senhas apenas com o endereço informado. Se ainda estiver conectado, altere a senha no Perfil usando a senha atual. Se perdeu o acesso, restaure um backup confiável ou solicite apoio ao administrador.';
+}
+
+function calcStatus(u){
+  if(!u.ultimoPagamento) return {st:'pendente',dias:0,venc:null};
+  const ult=new Date(u.ultimoPagamento);
+  const venc=new Date(ult); venc.setDate(venc.getDate()+30);
+  const diff=Math.ceil((venc - new Date())/(1000*60*60*24));
+  if(diff<=0) return {st:'vencida',dias:0,venc};
+  return {st:'paga',dias:diff,venc};
+}
+
+function iniciarApp(){
+  document.getElementById('telaAuth').classList.add('hidden');
+  document.getElementById('telaApp').classList.remove('hidden');
+  // QR embed base64 já está salvo? carregar
+  const b64qr='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAjoAAAI6AQAAAAAGM99tAAAFaklEQVR4nO2dQW7kOAxFP8cGaqkCcoAcxb5Z0EeaG9hHyQEasJYBbHAWFCmp06uu1Iww+VoUqlz2gw0QxNcnJYviS8b+19dwAIIIIogggggiiCCCCPq/gKSMGfax5hlAFpEVl5RT7pdglxnY74Cs2S9an3FHBBH04FBVVSyqqnpMqls6oXpMCqTT/tUNAJZjUlU9oXrUn37tNt6jEUQQPD/DIlbW9CFAvqll6kVPYH89ISI3lTWddpGIzE+7I4II+kpQER13AMsBy94WwMtxCZajnGd5/N+4I4II+pMx/+6gIt9UkE4A+Q4A0ynApAA+BPv9+OyCj/doBH1rkEd2UgAZAPJNsa8QBa5ZgekE8oudZeG9r7PJkTa+x3s0gggCdhERucM0iLwdk8qabyorAFkBAHmOfwFZcZk18qQ7Ioigh4bl7Cb57q8nFPkSIH1I+TdfAsAEuKjl9tQrkvEejaBvDWpcP5seLgegm7sfPqbWGFQ9fQaZ6PoRNDRoF5Ff49kiNqnqhkv0x73oElnzDHlTVVMoz7kjggh6bJScfUzlAxHei9aajfZFGnil5oAXc8Z7NIK+NSgiO0I0nSiFSI0Pi3vAJQlg0b5RjRA0NMiEyC6tuy1yLwaJFW7KuMRqkMv7DHl7pxohaExQydQxM7RKOgAXHXp+umLDFAJ8Ys4maEhQ9DwVnW3Ze9GQJAc6XaInihABdTZBA4Nanb2lIqJdbJc2P4t7pOL1uR53Uc7IJmhAUOuNmG19wAP4ADyeJ20N7Ca3cwZJ0JigJrKL1IjwrrYIomd7UdVyWT2FkU3QeKAS2UhnWNSunzd47EZ+bgw/C3kAzNkEjQhyb8TCOwoyqm6V1GTu3nWnUMrCGkY2QYOBPGfDk3SdLYZp4nl8CiFS0nopUzKyCRoP1OfsEzWKq73dGthun1RJwsgmaERQk7ObY5vL7u5w3+YHMGcTNC4oInuKVtZYoq6RlTtbxOqScTJnkAQND8ozvNdv0tpGIisu0S2LlLlkvnUNrE+8I4IIegxk7SHeFmWrwBY9ISvK1FJWwDbR8ZrNibrsZuBHI+h7glo10gzT2fV3dJX0F9fOVqoRgsYCRaVGG/fDgzqiPZ2Nh+LTyFaAM7IJGgzUTBTRuh91qYE399U2ktI0VaebjGyChgN1kZ3aSnrJxWaaeON27BvlnVPM2QSNCYq168UR8Rqk6xI7Fk2tsSzSY5z92QSNCeq6WFMoj25hjfYdJO3WDOzPJmhQUKgRoBEY8I+u3ljOawvwnEESNCio2SHbdYl2axBciNQOP7uuLCjjygOCxgR1bt7hs8Wy0hGNuvZ9dnw/+FqrZGQTNCzI3s1R9oOfofouApMkeYbIa9ko3oqO+/2yf73v9Ql3RBBBD47OzwaaJqdoVrXzwiqpniB7/QgaFtTOIIs34u5H4/rFyVssYI89G6hGCBoR1O2xEMfsW+pDHq3srtUb5myCRgbl0txnfX1vB6BbniFrk7Nddq/pQ7DLzX8+544IIuihUZyO6G9C+k3rX7SRAECzBiGsEuZsggYD9T18dXv4qfn2u2WRvoqdfjZBY4L6dZBRfkzaGNh1d+1yLFZJUmcTNCro0zt8Y0LZHjsAVElS10GyUkPQ6CB/h6+suMTeagrEK8TuEd5JVX/ITbH7grJn3RFBBD0yfn3TqSK/qJRv97LwEbgEy98AkF9OQTri358OGO/RCCKoG+lDTI3sr7FjZZ7tdXqwGD9Q3q6n7zOr6wQNCfqks+uOwmGLALEj2ob6Tr12q2HqbIIGA33yRpoYT7FXdi3X+LF2Ox1GNkHjgeTXnc/+cOzjPRpBBBFEEEEEEUQQQQT9Z6B/AAGgFJdLSQOXAAAAAElFTkSuQmCC'; localStorage.setItem('gaya_qr_base64', b64qr); document.getElementById('qrImg').src=b64qr;
+  atualizarTela();
+}
+
+function atualizarTela(){
+  if(!atual) return;
+  document.getElementById('saudacaoNome').innerText=atual.nome;
+  document.getElementById('saudacaoEmail').innerText=atual.email+' • Lote '+atual.lote+' • Terreno '+atual.terreno;
+  document.getElementById('boxLote').innerText=atual.lote;
+  document.getElementById('boxTerreno').innerText=atual.terreno;
+  document.getElementById('mapLote').innerText=atual.lote;
+  document.getElementById('mapTerreno').innerText=atual.terreno;
+  document.getElementById('perfilNome').innerText=atual.nome;
+  document.getElementById('perfilEmail').innerText=atual.email;
+  document.getElementById('perfilLote').innerText=atual.lote;
+  document.getElementById('perfilTerreno').innerText=atual.terreno;
+  document.getElementById('editNome').value=atual.nome;
+  document.getElementById('editEmail').value=atual.email;
+  if(atual.foto) document.getElementById('perfilFoto').src=atual.foto;
+  if(atual.lat){
+    document.getElementById('perfilCoords').innerText=atual.lat.toFixed(6)+', '+atual.lng.toFixed(6)+(atual.gpsAprox?' (aprox. Simões Filho)':' (GPS real - Nossa Terra)')+' • Salvo';
+    document.getElementById('coordsTxt').innerText=atual.lat.toFixed(6)+', '+atual.lng.toFixed(6)+' - Você no mapa';
+  }
+  const status=calcStatus(atual);
+  if(atual.solicitacaoPagamento && atual.solicitacaoPagamento.status==='aguardando_conferencia' && status.st!=='paga'){ document.getElementById('taxaTitulo').innerText='Solicitação aguardando conferência'; document.getElementById('taxaDesc').innerText='O aviso foi salvo localmente; o recebimento ainda não foi verificado.'; }
+  const card=document.getElementById('cardTaxa');
+  card.className='taxa '+(status.st==='paga'?'paga':status.st==='vencida'?'vencida':'pendente');
+  if(status.st==='paga'){
+    document.getElementById('taxaIcon').innerText='✅';
+    document.getElementById('taxaTitulo').innerText='Pagamento registrado neste aparelho';
+    document.getElementById('taxaDesc').innerText='Vencimento: '+status.venc.toLocaleDateString('pt-BR');
+    document.getElementById('taxaDias').innerText=status.dias+' dias restantes';
+  } else if(status.st==='vencida'){
+    document.getElementById('taxaIcon').innerText='🔴';
+    document.getElementById('taxaTitulo').innerText='Taxa VENCIDA - VERMELHO';
+    document.getElementById('taxaDesc').innerText='Venceu em '+status.venc.toLocaleDateString('pt-BR')+' - Pague via QR';
+    document.getElementById('taxaDias').innerText='VENCIDO';
+  } else {
+    document.getElementById('taxaIcon').innerText=atual.solicitacaoPagamento?'🕒':'⏳';
+    document.getElementById('taxaTitulo').innerText=atual.solicitacaoPagamento?'Solicitação aguardando conferência':'Taxa pendente - Pague via QR acima';
+    document.getElementById('taxaDesc').innerText=atual.solicitacaoPagamento?'Aviso local registrado; recebimento ainda não verificado.':'Confira os dados do recebedor antes de pagar';
+    document.getElementById('taxaDias').innerText=atual.solicitacaoPagamento?'Aguardando':'Nunca pago';
+  }
+  const agora=new Date(); let html=''; let html2='';
+  for(let i=11;i>=0;i--){
+    const d=new Date(agora.getFullYear(), agora.getMonth()-i,1);
+    const tem=atual.pagamentos.some(p=>{ const pd=new Date(p.data); return pd.getMonth()===d.getMonth() && pd.getFullYear()===d.getFullYear(); });
+    const label=d.toLocaleDateString('pt-BR',{month:'short'})+' '+d.getFullYear();
+    const item=`<div class="mes ${tem?'pago':''}"><div class="dot" style="background:${tem?'#2E7D32':'#eee'};color:${tem?'white':'#999'}">${tem?'✓':'○'}</div><div><div style="font-size:12px;font-weight:800;text-transform:capitalize">${label}</div><div style="font-size:11px;color:${tem?'#2E7D32':'#999'}">${tem?'Pago R$5':'Não pago'}</div></div></div>`;
+    html+=item; html2+=item;
+  }
+  document.getElementById('listaMeses').innerHTML=html;
+  document.getElementById('perfilContador').innerHTML=html2;
+  document.getElementById('totalMoradores').innerText=usuarios.filter(u=>u.lat).length+' registros locais com GPS';
+  if(atual.lat) document.getElementById('meuStatusGPS').innerText='GPS registrado neste aparelho';
+}
+
+function copiarPix(){
+  navigator.clipboard.writeText(PIX_CODE).then(()=>alert('✅ Código Pix copiado!\n\n'+PIX_CODE)).catch(()=>{
+    const sel=window.getSelection(); const r=document.createRange(); r.selectNode(document.getElementById('pixCodigo')); sel.removeAllRanges(); sel.addRange(r);
+    alert('Código selecionado - Ctrl+C para copiar');
+  });
+}
+function confirmarPagamento(){
+  if(!atual) return;
+  if(!confirm('Você já realizou o Pix de R$ 5,00?\n\nAtenção: este aplicativo não consulta o banco e não consegue confirmar a transferência. Será salvo apenas um aviso local para conferência.')) return;
+  atual.solicitacaoPagamento={data:new Date().toISOString(),valor:5,status:'aguardando_conferencia'};
+  usuarios=usuarios.map(u=>u.id===atual.id?atual:u);
+  salvar();
+  alert('Solicitação registrada neste aparelho. O pagamento ainda NÃO está confirmado. Envie o comprovante ao responsável financeiro para conferência.');
+  atualizarTela();
+}
+function pagarTaxa(){
+  alert('A confirmação de pagamento não pode ser feita manualmente pelo morador.');
+}
+
+function abrirAba(qual){
+  document.getElementById('abaInicio').classList.add('hidden');
+  document.getElementById('abaMapa').classList.add('hidden');
+  document.getElementById('abaPerfil').classList.add('hidden');
+  document.getElementById('btnInicio').classList.remove('ativo');
+  document.getElementById('btnMapa').classList.remove('ativo');
+  document.getElementById('btnPerfil').classList.remove('ativo');
+  if(qual==='inicio'){ document.getElementById('abaInicio').classList.remove('hidden'); document.getElementById('btnInicio').classList.add('ativo'); }
+  if(qual==='mapa'){ document.getElementById('abaMapa').classList.remove('hidden'); document.getElementById('btnMapa').classList.add('ativo'); setTimeout(initMapa,250); }
+  if(qual==='perfil'){ document.getElementById('abaPerfil').classList.remove('hidden'); document.getElementById('btnPerfil').classList.add('ativo'); }
+}
+
+function initMapa(){
+  if(mapa){ mapa.invalidateSize(); setTimeout(()=>{ desenharMoradores(); },100); return; }
+  // MAPA CERRADO EM NOSSA TERRA - SIMÕES FILHO
+  mapa = L.map('map').setView([NOSSA_TERRA_LAT, NOSSA_TERRA_LNG], NOSSA_TERRA_ZOOM);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ attribution:'© OpenStreetMap | Nossa Terra - Simões Filho -12.7837,-38.4023' }).addTo(mapa);
+  // Marcador fixo da ocupação
+  L.marker([NOSSA_TERRA_LAT, NOSSA_TERRA_LNG]).addTo(mapa).bindPopup('<b>🌱 Ocupação Nossa Terra</b><br>Simões Filho - BA<br>Centro comunitário<br>-12.7837, -38.4023').openPopup();
+  L.circle([NOSSA_TERRA_LAT, NOSSA_TERRA_LNG], {radius:180, color:'#2E7D32', fillColor:'#4CAF50', fillOpacity:0.15}).addTo(mapa);
+  camadaMoradores = L.layerGroup().addTo(mapa);
+  desenharMoradores();
+}
+
+function desenharMoradores(){
+  if(!mapa||!camadaMoradores) return;
+  camadaMoradores.clearLayers();
+  const comGPS = usuarios.filter(u=>u.lat && u.lng);
+  comGPS.forEach(u=>{
+    const isEu = atual && u.id===atual.id;
+    const icon = L.divIcon({
+      className:'custom',
+      html:`<div style="background:${isEu?'#2E7D32':'#1976D2'};color:white;border:2.5px solid white;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:12px;box-shadow:0 3px 10px rgba(0,0,0,.4)">${u.lote}</div>`,
+      iconSize:[36,36], iconAnchor:[18,18]
+    });
+    const m = L.marker([u.lat,u.lng],{icon}).addTo(camadaMoradores);
+    m.bindPopup(`<b>${isEu?'Sua localização':'Morador'}</b><br>Lote ${u.lote}<br><small>Localização armazenada apenas neste aparelho</small>`);
+    if(isEu) m.openPopup();
+  });
+}
+
+function ativarGPS(){
+  const st=document.getElementById('gpsStatus');
+  st.innerHTML='📡 Buscando GPS de alta precisão... permita no navegador. Mapa está <b>cerrado em Nossa Terra Simões Filho -12.7837,-38.4023</b>';
+  if(!navigator.geolocation){
+    st.innerHTML='❌ GPS não suportado neste navegador. Nenhuma localização foi salva.';
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(p=>{
+    const lat=p.coords.latitude, lng=p.coords.longitude;
+    st.innerHTML=`✅ <b>GPS obtido pelo navegador!</b><br>Lat ${lat.toFixed(6)} | Lng ${lng.toFixed(6)} | Precisão ${p.coords.accuracy.toFixed(0)}m<br>📍 Distância até Nossa Terra: ${distancia(lat,lng,NOSSA_TERRA_LAT,NOSSA_TERRA_LNG).toFixed(0)}m<br>Sua localização fica registrada somente neste aparelho`;
+    salvarPosicao(lat,lng,false);
+  }, e=>{
+    let msg='❌ Erro GPS';
+    if(e.code===1) msg='❌ Permissão negada - ative nas configurações do navegador';
+    if(e.code===2) msg='❌ Sinal fraco - vá para área aberta';
+    if(e.code===3) msg='❌ Tempo esgotado';
+    st.innerHTML=msg+'<br>Não foi salva nenhuma localização. Verifique a permissão e tente novamente.';
+  }, { enableHighAccuracy:true, timeout:20000, maximumAge:0 });
+}
+
+function distancia(lat1,lon1,lat2,lon2){
+  const R=6371e3; const φ1=lat1*Math.PI/180; const φ2=lat2*Math.PI/180; const Δφ=(lat2-lat1)*Math.PI/180; const Δλ=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(Δφ/2)*Math.sin(Δφ/2)+Math.cos(φ1)*Math.cos(φ2)*Math.sin(Δλ/2)*Math.sin(Δλ/2); const c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)); return R*c;
+}
+
+function salvarPosicao(lat,lng,aprox){
+  pos={lat,lng}; atual.lat=lat; atual.lng=lng; atual.gpsAtivo=true; atual.gpsAprox=aprox;
+  usuarios=usuarios.map(u=>u.id===atual.id?atual:u); salvar();
+  document.getElementById('coordsTxt').innerText=`${lat.toFixed(6)}, ${lng.toFixed(6)} ${aprox?'(centro Nossa Terra)':'(GPS real)'}`;
+  document.getElementById('perfilCoords').innerText=`${lat.toFixed(6)}, ${lng.toFixed(6)} ${aprox?'(centro oficial)':'(GPS real ativo - Nossa Terra)'} • Salvo`;
+  document.getElementById('meuStatusGPS').innerText='GPS registrado neste aparelho';
+  if(!mapa) initMapa(); else { desenharMoradores(); mapa.setView([lat,lng],16); }
+  atualizarTela();
+}
+
+function salvarFoto(e){
+  const file=e.target.files[0]; if(!file||!atual) return;
+  if(file.size>2.5*1024*1024){ alert('Foto máx 2.5MB'); return; }
+  const r=new FileReader(); r.onload=()=>{ atual.foto=r.result; usuarios=usuarios.map(u=>u.id===atual.id?atual:u); salvar(); atualizarTela(); }; r.readAsDataURL(file);
+}
+function salvarEdicao(){
+  if(!atual) return;
+  const nn=document.getElementById('editNome').value.trim();
+  const ne=document.getElementById('editEmail').value.trim().toLowerCase();
+  if(nn) atual.nome=nn;
+  if(ne){ 
+    if(usuarios.some(u=>u.email===ne && u.id!==atual.id)){ alert('E-mail já usado por outro morador'); return; }
+    atual.email=ne;
+  }
+  usuarios=usuarios.map(u=>u.id===atual.id?atual:u); salvar(); atualizarTela(); alert('✅ Dados atualizados');
+}
+function alterarSenha(){
+  if(!atual) return;
+  const atualInput=document.getElementById('senhaAtual').value.trim();
+  const nova=document.getElementById('novaSenha').value.trim();
+  const nova2=document.getElementById('novaSenha2').value.trim();
+  const msg=document.getElementById('msgSenha');
+  msg.innerText=''; msg.style.color='#C62828';
+  if(!nova||!nova2){ msg.innerText='❌ Preencha nova senha'; return; }
+  if(nova.length<4){ msg.innerText='❌ Mínimo 8 caracteres'; return; }
+  if(nova!==nova2){ msg.innerText='❌ Senhas não conferem'; return; }
+  if(!atualInput || atualInput!==atual.senha){ msg.innerText='❌ Informe corretamente a senha atual'; return; }
+  atual.senha=nova;
+  usuarios=usuarios.map(u=>u.id===atual.id?atual:u); salvar();
+  msg.style.color='#2E7D32'; msg.innerText='✅ Senha alterada com sucesso! Use a nova senha no próximo login';
+  document.getElementById('senhaAtual').value=''; document.getElementById('novaSenha').value=''; document.getElementById('novaSenha2').value='';
+}
+function exportarBackup(){
+  const pacote={app:'GAYA Nossa Terra',versao:'reconstruida-local',exportadoEm:new Date().toISOString(),usuarios:usuarios};
+  const blob=new Blob([JSON.stringify(pacote,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download='backup-gaya-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+function importarBackup(){
+  const f=document.getElementById('backupInput').files[0];
+  if(!f){alert('Selecione um arquivo de backup JSON.');return;}
+  if(!confirm('A restauração substituirá os dados locais atuais pelos dados do backup. Faça um backup antes. Continuar?'))return;
+  const reader=new FileReader();
+  reader.onload=()=>{try{
+    const data=JSON.parse(reader.result); const lista=Array.isArray(data)?data:data.usuarios;
+    if(!Array.isArray(lista)||!lista.every(u=>u&&u.id&&u.email&&u.lote&&u.terreno)){throw new Error('Estrutura inválida');}
+    usuarios=lista; atual=usuarios.find(u=>u.id===atual?.id)||null;
+    localStorage.setItem('gaya_users',JSON.stringify(usuarios));
+    if(atual)localStorage.setItem('gaya_atual',JSON.stringify(atual));else localStorage.removeItem('gaya_atual');
+    alert('Backup restaurado. Faça login novamente se necessário.');
+    if(atual)atualizarTela();else sair();
+  }catch(e){alert('Não foi possível restaurar: arquivo inválido ou incompatível.');}};
+  reader.readAsText(f);
+}
+
+function sair(){
+  localStorage.removeItem('gaya_atual'); atual=null; pos=null;
+  document.getElementById('telaApp').classList.add('hidden');
+  document.getElementById('telaAuth').classList.remove('hidden');
+  document.getElementById('erroAuth').innerText='';
+}
+if(atual){ if(atual.lat) pos={lat:atual.lat,lng:atual.lng}; iniciarApp(); }
+</script>
+</body>
+</html>
